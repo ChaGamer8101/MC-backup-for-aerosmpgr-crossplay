@@ -16,14 +16,15 @@ jobs:
       - name: Check if aeroSMPgr.aternos.me is online
         id: check
         run: |
-          ONLINE=$(curl -s https://mcsrvstat.us | jq -r '.online')
+          ONLINE=$(curl -s -A "AeroSMP-MapBot/1.0" https://mcsrvstat.us | jq -r '.online')
           echo "Server online: $ONLINE"
           echo "online=$ONLINE" >> $GITHUB_OUTPUT
 
-      - name: Take screenshot with Chrome
+      - name: Install Chromium and take screenshot
         if: steps.check.outputs.online == 'true'
         run: |
-          google-chrome --headless --no-sandbox --disable-gpu --window-size=1920,1080 --virtual-time-budget=8000 --screenshot=latest-map.png https://aternos.me
+          npx -y playwright install --with-deps chromium
+          npx -y playwright screenshot --wait-for-timeout=8000 --viewport-size="1920,1080" https://aternos.me latest-map.png
 
       - name: Save screenshot to repo
         if: steps.check.outputs.online == 'true'
