@@ -13,16 +13,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check if map web server is reachable
+      - name: Check if aeroSMPgr.aternos.me is online
         id: check
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://aternos.me || echo "000")
-          echo "HTTP status: $STATUS"
-          if [ "$STATUS" = "200" ]; then
-            echo "online=true" >> $GITHUB_OUTPUT
-          else
-            echo "online=false" >> $GITHUB_OUTPUT
-          fi
+          ONLINE=$(curl -s https://mcsrvstat.us | jq -r '.online')
+          echo "Server online: $ONLINE"
+          echo "online=$ONLINE" >> $GITHUB_OUTPUT
 
       - name: Take screenshot with Chrome
         if: steps.check.outputs.online == 'true'
