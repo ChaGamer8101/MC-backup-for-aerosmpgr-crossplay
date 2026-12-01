@@ -12,20 +12,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check if server is online
+
+      - name: Check if map web server is reachable
         id: check
         run: |
-          ONLINE=$(curl -s https://mcsrvstat.us | jq -r '.online')
-          echo "online=$ONLINE" >> $GITHUB_OUTPUT
-      - name: Capture map screenshot
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://aternos.me || echo "000")
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" = "200" ]; then
+            echo "online=true" >> $GITHUB_OUTPUT
+          else
+            echo "online=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Take screenshot with Chrome
         if: steps.check.outputs.online == 'true'
-        uses: SimonBrazell/privacy-redirect-actions/screenshot@main
-        with:
-          url: 'https://aternos.me'
-          out: 'latest-map.png'
-          width: 1920
-          height: 1080
-          wait: 5000
+        run: |
+          google-chrome --headless --no-sandbox --disable-gpu --window-size=1920,1080 --virtual-time-budget=8000 --screenshot=latest-map.png https://aternos.me
+
       - name: Save screenshot to repo
         if: steps.check.outputs.online == 'true'
         run: |
