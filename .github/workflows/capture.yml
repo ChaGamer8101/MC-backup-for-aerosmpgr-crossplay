@@ -1,0 +1,36 @@
+name: Capture Live Map
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check if server is online
+        id: check
+        run: |
+          ONLINE=$(curl -s https://mcsrvstat.us | jq -r '.online')
+          echo "online=$ONLINE" >> $GITHUB_OUTPUT
+      - name: Capture map screenshot
+        if: steps.check.outputs.online == 'true'
+        uses: SimonBrazell/privacy-redirect-actions/screenshot@main
+        with:
+          url: 'https://aternos.me'
+          out: 'latest-map.png'
+          width: 1920
+          height: 1080
+          wait: 5000
+      - name: Save screenshot to repo
+        if: steps.check.outputs.online == 'true'
+        run: |
+          git config user.name "Map Bot"
+          git config user.email "bot@://github.com"
+          git add latest-map.png
+          git commit -m "Update map snapshot" || exit 0
+          git push
