@@ -1,4 +1,6 @@
-name: Capture Live Map
+
+name: Capture AeroSMPGR Live Map
+
 on:
   schedule:
     - cron: '*/5 * * * *'
@@ -10,27 +12,48 @@ permissions:
 jobs:
   screenshot:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Check if aeroSMPgr.aternos.me is online
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Minecraft server status
         id: check
         run: |
-          ONLINE=$(curl -s -A "AeroSMP-MapBot/1.0" https://mcsrvstat.us | jq -r '.online')
-          echo "Server online: $ONLINE"
-          echo "online=$ONLINE" >> $GITHUB_OUTPUT
+          ONLINE=$(curl -fsS \
+            -H "User-Agent: AeroSMP-MapBot/1.0" \
+            "https://api.mcsrvstat.us/3/aeroSMPgr.aternos.me" \
+            | jq -r '.online // false')
 
-      - name: Install Chromium and take screenshot
+          echo "Server online: $ONLINE"
+          echo "online=$ONLINE" >> "$GITHUB_OUTPUT"
+
+      - name: Install Chromium
         if: steps.check.outputs.online == 'true'
         run: |
           npx -y playwright install --with-deps chromium
-          npx -y playwright screenshot --wait-for-timeout=8000 --viewport-size="1920,1080" https://aternos.me latest-map.png
 
-      - name: Save screenshot to repo
+      - name: Capture Squaremap
         if: steps.check.outputs.online == 'true'
         run: |
-          git config user.name "Map Bot"
-          git config user.email "bot@://github.com"
+          npx -y playwright screenshot \
+            --wait-for-timeout=15000 \
+            --viewport-size="1920,1080" \
+            https://aeroSMPgr.aternos.me/ \
+            latest-map.png
+
+      - name: Save screenshot to GitHub
+        if: steps.check.outputs.online == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add latest-map.png
-          git commit -m "Update map snapshot" || exit 0
+
+          if git diff --cached --quiet; then
+            echo "No changes to the map screenshot."
+            exit 0
+          fi
+
+          git commit -m "Update AeroSMPGR map snapshot"
           git push
