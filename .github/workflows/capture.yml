@@ -1,5 +1,5 @@
 
-name: Capture AeroSMPGR Live Map
+name: Capture Live Map
 
 on:
   schedule:
@@ -17,43 +17,64 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Minecraft server status
-        id: check
-        run: |
-          ONLINE=$(curl -fsS \
-            -H "User-Agent: AeroSMP-MapBot/1.0" \
-            "https://api.mcsrvstat.us/3/aeroSMPgr.aternos.me" \
-            | jq -r '.online // false')
-
-          echo "Server online: $ONLINE"
-          echo "online=$ONLINE" >> "$GITHUB_OUTPUT"
-
       - name: Install Chromium
-        if: steps.check.outputs.online == 'true'
         run: |
-          npx -y playwright install --with-deps chromium
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
 
-      - name: Capture Squaremap
-        if: steps.check.outputs.online == 'true'
+      - name: Check Squaremap and capture screenshot
         run: |
-          npx -y playwright screenshot \
-            --wait-for-timeout=15000 \
-            --viewport-size="1920,1080" \
-            https://aeroSMPgr.aternos.me/ \
-            latest-map.png
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
 
-      - name: Save screenshot to GitHub
-        if: steps.check.outputs.online == 'true'
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage({
+            viewport: { width: 1920, height: 1080 }
+          });
+
+          try {
+            await page.goto('https://aeroSMPgr.aternos.me/', {
+              waitUntil: 'domcontentloaded',
+              timeout: 60000
+            });
+
+            await page.waitForTimeout(15000);
+
+            const map = await page.locator('.leaflet-container').count();
+
+            if (map === 0) {
+              console.log('Squaremap is not available. Keeping previous snapshot.');
+              process.exitCode = 0;
+            } else {
+              await page.screenshot({
+                path: 'latest-map.png',
+                fullPage: false
+              });
+              console.log('Squaremap found! Screenshot captured.');
+            }
+          } catch (error) {
+            console.log('Could not capture map:', error.message);
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Save screenshot to repository
         run: |
-          git config user.name "github-actions[bot]"
+          if [ ! -f latest-map.png ]; then
+            echo "No new map captured. Keeping previous snapshot."
+            exit 0
+          fi
+
+          git config user.name "Map Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add latest-map.png
 
           if git diff --cached --quiet; then
-            echo "No changes to the map screenshot."
+            echo "Map unchanged."
             exit 0
           fi
 
-          git commit -m "Update AeroSMPGR map snapshot"
+          git commit -m "Update map snapshot"
           git push
